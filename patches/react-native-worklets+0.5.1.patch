@@ -1,0 +1,48 @@
+diff --git a/node_modules/react-native-worklets/android/CMakeLists.txt b/node_modules/react-native-worklets/android/CMakeLists.txt
+index 1d949d6..76c2181 100644
+--- a/node_modules/react-native-worklets/android/CMakeLists.txt
++++ b/node_modules/react-native-worklets/android/CMakeLists.txt
+@@ -54,6 +54,16 @@ find_package(ReactAndroid REQUIRED CONFIG)
+ 
+ if(${JS_RUNTIME} STREQUAL "hermes")
+   find_package(hermes-engine REQUIRED CONFIG)
++elseif(${JS_RUNTIME} STREQUAL "jsc")
++  # For React Native 0.81+, JavaScriptCore has been moved to @react-native-community/javascriptcore
++  if(ReactAndroid_VERSION_MINOR GREATER_EQUAL 81)
++    find_package(jsc-android REQUIRED CONFIG)
++    # Find the JSC runtime factory from the community package
++    set(JSC_COMMUNITY_DIR "${CMAKE_SOURCE_DIR}/../../@react-native-community/javascriptcore")
++    if(EXISTS "${JSC_COMMUNITY_DIR}/common")
++      set(JSC_COMMON_DIR "${JSC_COMMUNITY_DIR}/common")
++    endif()
++  endif()
+ endif()
+ 
+ add_library(worklets SHARED ${WORKLETS_COMMON_CPP_SOURCES}
+@@ -83,6 +93,10 @@ target_include_directories(
+           "${REACT_NATIVE_DIR}/ReactCommon/jsiexecutor"
+           "${REACT_NATIVE_DIR}/ReactCommon/react/renderer/graphics/platform/cxx"
+ )
++# Include JSC headers from community package for React Native 0.81+
++if(${JS_RUNTIME} STREQUAL "jsc" AND ReactAndroid_VERSION_MINOR GREATER_EQUAL 81 AND JSC_COMMON_DIR)
++  target_include_directories(worklets PRIVATE "${JSC_COMMON_DIR}")
++endif()
+ 
+ if(ReactAndroid_VERSION_MINOR LESS 76)
+   target_link_libraries(
+@@ -117,7 +131,14 @@ if(${JS_RUNTIME} STREQUAL "hermes")
+   endif()
+ elseif(${JS_RUNTIME} STREQUAL "jsc")
+   if(ReactAndroid_VERSION_MINOR GREATER_EQUAL 76)
+-    target_link_libraries(worklets ReactAndroid::jsctooling)
++    # ReactAndroid::jsctooling was removed in React Native 0.81+
++    # JavaScriptCore has been moved out of React Native core
++    if(ReactAndroid_VERSION_MINOR LESS 81)
++      target_link_libraries(worklets ReactAndroid::jsctooling)
++    else()
++      # For React Native 0.81+, link to JSC from community package
++      target_link_libraries(worklets jsc-android::jsc)
++    endif()
+   else()
+     target_link_libraries(worklets ReactAndroid::jscexecutor)
+   endif()

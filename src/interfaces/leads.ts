@@ -1,0 +1,45 @@
+export interface IleadsSlice {
+
+    createLead:any;
+    createLeadLoading:boolean;
+    createLeadError:any;
+    leads:any;
+    leadsLoading:boolean;
+    leadsError:any;
+    changeLeadStatus:any;
+    changeLeadStatusLoading:boolean;
+    changeLeadStatusError:any;
+    leadFiles:any;
+    leadFilesLoading:boolean;
+    leadFilesError:any;
+    leadDetails:any;
+    leadDetailsLoading:boolean;
+    leadDetailsError:any;
+    updateLead:any;
+    updateLeadLoading:boolean;
+    updateLeadError:any;
+    addLeadToFiles:any;
+    addLeadToFilesLoading:boolean;
+    addLeadToFilesError:any;
+    fileSendToCreditEvalution:any;
+    fileSendToCreditEvalutionLoading:boolean;
+    fileSendToCreditEvalutionError:any;
+    leadsCount:any;
+    leadsCountLoading:boolean;
+    leadsCountError:any;
+    createLoanLead:any;
+    createLoanLeadLoading:boolean;
+    createLoanLeadError:any,
+    loanLeadStatus:any,
+    loanLeadStatusloading:boolean,
+    loanLeadStatusError:any,
+    sendToCreditEvaluation:any,
+    sendToCreditEvaluationLoading:boolean,
+    sendToCreditEvaluationError:any,
+        leadDataById:any,
+    leadDataByIdLoading:boolean,
+    leadDataByIdError:any,
+    search:any,
+    searchLoading:boolean,
+    searchError:any
+}

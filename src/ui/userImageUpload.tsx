@@ -1,0 +1,328 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import axios from 'axios';
+import * as DocumentPicker from 'expo-document-picker';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
+} from 'react-native';
+import { useDispatch } from 'react-redux';
+import { showSnackbar } from '../features/snackBar/slice';
+import { extractDataFromPdf } from '../utills/extractDataFromPdf';
+import { parseingDate } from '../utills/parseDate';
+import { ensureHttps } from './ensureHttps';
+import UploadImagePreview from './uploadImagePreview';
+
+const UserImageUploadImages = ({
+    label,
+    formik,
+    fileKey,
+    index,
+    accountId,
+    accTypes,
+  setDirty,
+  mainkey
+
+}:any) => {
+const [uploading, setUploading] = useState(false);
+  const [previewUris,setpreviewUris] = useState<any[]>([])
+  const dispatch = useDispatch();
+
+
+  let currentFile =  (index == 0 || index) ? formik?.values[mainkey][index][fileKey] : formik?.values[fileKey] 
+console.log('uploadcontainer');
+
+useEffect(() => {
+  const selectedFiles = formik?.values;
+
+  const fileSection =
+    index || index === 0
+      ? selectedFiles[mainkey]?.[index || 0]?.[fileKey]
+      : selectedFiles[fileKey];
+
+  const links = fileSection || [];
+  console.log('mymajorfiles',links);
+  
+  // 🔥 Remove duplicates safely
+  const uniqueUris = Array.from(new Set(links));
+
+  setpreviewUris(uniqueUris);
+}, [currentFile, index]);
+
+
+
+      const fileSection = useMemo(() => {
+        return  index || index === 0
+          ? formik?.values[mainkey][index || 0][fileKey]
+          : formik?.values[fileKey];
+      },[currentFile,index])
+
+     const handleUpload = async () => {
+        try {
+          const result = await DocumentPicker.getDocumentAsync({
+            multiple: true,
+            copyToCacheDirectory: true,
+            type: accTypes,
+          });
+    
+          if (result.canceled) return;
+    
+          setUploading(true);
+    
+          let uploadedFilesLocal: any[] = [];
+          for (let file of result.assets) {
+            uploadedFilesLocal.push(file);
+          }
+    
+         // fileSection.uploadedFiles.push(...uploadedFilesLocal);
+  
+    
+          const formData: any = new FormData();
+    
+          for (let file of uploadedFilesLocal) {
+            if (file && !file['fileuploaded']) {
+              formData.append('files', {
+                uri: file.uri,
+                name: file.name,
+                type: file.mimeType,
+              });
+    
+              if (fileKey === 'gstDetails' && file.type === 'application/pdf') {
+                const data = await extractDataFromPdf(file);
+                const parsedDate = parseingDate(data.filingDate);
+                let gstDetails = formik?.values?.gstDetails;
+                if (index || index === 0) {
+                  gstDetails[index] = {
+                    ...gstDetails[index],
+                    operatingState: data.operatingState || '',
+                    year: data.year,
+                    month: data.month,
+                    filingPeriod: parsedDate,
+                    gst3BSale: data.totalTaxableValue || '',
+                  };
+                } else {
+                  gstDetails[0] = {
+                    ...gstDetails[0],
+                    operatingState: data.operatingState || '',
+                    year: data.year,
+                    month: data.month,
+                    filingPeriod: parsedDate,
+                    gst3BSale: data.totalTaxableValue || '',
+                  };
+                }
+                dispatch(showSnackbar({ message: 'PDF Data Extracted & Filled', type: 'success' }));
+              }
+            }
+          }
+    
+          const response = await uploadFilesData(
+            formData,
+            'userImage',
+            'Users',
+            accountId,
+          );
+    
+          console.log('responseData',response);
+          
+    
+          if (response && response['links'] && response['links']?.length > 0) {
+            fileSection.push(...response['links']);
+    
+            // fileSection.uploadedFiles?.filter((x:any) => x?.length > 0)
+    
+            for (let file of uploadedFilesLocal) {
+              file.fileuploaded = true;
+    
+    
+            }
+    
+            const linksArray = response['links']
+            console.log('linksArray',linksArray);
+            
+            setpreviewUris([...previewUris,...linksArray])
+    
+            // remove the files 
+    
+    
+            if (index == 0 || index) {
+            formik.setFieldValue(`${mainkey}.${index}.${fileKey}`, fileSection);
+           formik.setTouched({ ...formik.touched, [`${mainkey}.${index}.${fileKey}`]: true });
+             
+          }
+            else {
+            formik.setFieldValue(fileKey, fileSection);
+             formik.setTouched({ ...formik.touched, fileKey: true });
+           
+            }
+    
+            
+            setDirty?.(true)
+            dispatch(showSnackbar({ message: 'Files Uploaded Successfully', type: 'success' }));
+          } else {
+            dispatch(showSnackbar({ message: 'Upload failed', type: 'error' }));
+          }
+        } catch (err: any) {
+          console.log('Upload Error:', err?.message);
+          dispatch(showSnackbar({ message: 'Upload error', type: 'error' }));
+        } finally {
+          setUploading(false);
+        }
+      };
+
+       async function uploadFilesData(data: any, leadId: any, type: any, accountId: any) {
+    const url = `https://files.loancrm.org/files?type=${type || 'default'}&leadId=${leadId}&accountId=${accountId}`;
+    try {
+      const tokenv = await AsyncStorage.getItem('token');
+      if (!(data instanceof FormData)) throw new Error('Data must be FormData');
+
+      const res = await axios.post(url, data, {
+        headers: {
+          Authorization: `Bearer ${tokenv}`,
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      console.log('response Data');
+      
+      return res.data;
+    } catch (error) {
+      console.error('Upload failed', error);
+      throw error;
+    }
+  }
+
+  const handleDeleteImage = (uri: string) => {
+  try {
+    const isIndexed = typeof index === "number";
+
+    const selectedFiles: any[] = isIndexed
+      ? formik.values?.[mainkey]?.[index]?.[fileKey] || []
+      : formik.values?.[fileKey] || [];
+
+    // Delete from list
+    const filtered = selectedFiles.filter(x => ensureHttps(x) !== ensureHttps(uri));
+
+    // Update Formik
+    if (isIndexed) {
+      formik.setFieldValue(`${mainkey}.${index}.${fileKey}`, filtered);
+      formik.setTouched({
+        ...formik.touched,
+        [`${mainkey}.${index}.${fileKey}`]: true,
+      });
+    } else {
+      formik.setFieldValue(fileKey, filtered);
+      formik.setTouched({ ...formik.touched, [fileKey]: true });
+    }
+
+    // Update preview list
+    setpreviewUris(prev =>
+      prev.filter(x => ensureHttps(x) !== ensureHttps(uri))
+    );
+
+    setDirty?.(true);
+
+  } catch (err) {
+    console.log("Delete error:", err);
+  }
+};
+
+
+      return (
+        <View style={styles.container}>
+          <Text style={styles.label}>{label}</Text>
+    
+          <TouchableOpacity
+            style={[styles.uploadBox, uploading && { opacity: 0.7 }]}
+            onPress={!uploading ? handleUpload : undefined}>
+            {uploading ? (
+              <ActivityIndicator size="small" color="#32BA46" />
+            ) : (
+              <Text style={styles.uploadText}>Select Image</Text>
+            )}
+          </TouchableOpacity>
+    
+          {/* Preview Images */}
+          {previewUris?.length > 0 && (
+            <FlatList
+              horizontal
+              data={previewUris}
+              keyExtractor={(item, idx) => idx.toString()}
+              renderItem={({ item }) => (
+                <UploadImagePreview 
+                item={item}
+                uploading={uploading}
+                handleDeleteImage={handleDeleteImage}
+                />
+    
+              
+              )}
+            />
+          )}
+        </View>
+      );
+
+}
+
+const styles = StyleSheet.create({
+  container: {
+    marginVertical: 10,
+  },
+  label: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 5,
+    color: '#333',
+  },
+  uploadBox: {
+    height: 120,
+    width: 120,
+    borderWidth: 1,
+    borderStyle: 'dotted',
+    borderRadius: 8,
+    borderColor: '#32BA46',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F9F9F9',
+  },
+  uploadText: {
+    color: '#32BA46',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  previewImage: {
+    height: 100,
+    width: 100,
+    borderRadius: 8,
+    resizeMode: 'cover',
+  },
+  imageWrapper: {
+    marginTop: 10,
+    marginRight: 10,
+    position: 'relative',
+  },
+  deleteIconContainer: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    zIndex: 10,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+  },
+  loaderOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
+export default UserImageUploadImages
+

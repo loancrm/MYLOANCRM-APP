@@ -1,0 +1,32 @@
+export interface ICallBack {
+    createCallback:any;
+    createCallbackLoading:boolean;
+    createCallBackError:any;
+    callbacks:any;
+    callbackloading:boolean;
+    callbackError:any;
+    addCallBackArchive:any;
+    addCallBAckToArchiveLoading:boolean;
+    addCallBackToArchiveError:any;
+    addCallBackAsLead:any;
+    addCallBackAsLeadLoading:boolean;
+    addCallBackAsLeadError:any;
+    deleteAnCallback:any;
+    deleteAnCallbackLoading:boolean;
+    deleteAnCallBackError:any;
+    updateAnCallBack:any;
+    updateAnCallBackLoading:any;
+    updateAnCallBackError:any;
+    CallBackDetails:any;
+    CallBackDetailsLoading:boolean;
+    CallBackDetailsError:any;
+    callBackTypeCount:any;
+    callBackTypeCountLoading:Boolean;
+    callBackTypeCountError:any;
+      leadFromCallBack:any,
+    leadFromCallBackLoading:Boolean,
+    leadFromCallBackError:any,
+       LoanLeadFromCallback:any,
+    LoanLeadFromCallbackLoading:Boolean,
+    LoanLeadFromCallbackError:any
+} 
